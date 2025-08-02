@@ -1,0 +1,42 @@
+import pandas as pd
+import matplotlib.pyplot as plt
+from wordcloud import WordCloud
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LogisticRegression
+from sklearn.feature_extraction.text import TfidfVectorizer
+from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
+from sklearn.metrics import accuracy_score, classification_report
+
+# 1. Load and clean
+df = pd.read_csv('twitter_training.csv')
+df.dropna(subset=['text','sentiment'], inplace=True)
+
+# 2. Sentiment distribution
+sent_counts = df['sentiment'].value_counts()
+sent_counts.plot.pie(autopct='%1.1f%%', title='Sentiment Distribution')
+plt.show()
+
+# 3. Word Cloud per sentiment
+for label in ['Positive','Negative','Neutral']:
+    texts = " ".join(df[df['sentiment']==label]['text'])
+    wc = WordCloud(width=400, height=200).generate(texts)
+    plt.figure()
+    plt.imshow(wc, interpolation='bilinear')
+    plt.axis('off'); plt.title(label)
+    plt.show()
+
+# 4. Train a TF-IDF + Logistic Regression Classifier
+X_train, X_test, y_train, y_test = train_test_split(df['text'], df['sentiment'], test_size=0.3, random_state=42)
+tfidf = TfidfVectorizer(max_features=5000, stop_words='english')
+X_train_tfidf = tfidf.fit_transform(X_train)
+X_test_tfidf = tfidf.transform(X_test)
+clf = LogisticRegression(max_iter=200)
+clf.fit(X_train_tfidf, y_train)
+y_pred = clf.predict(X_test_tfidf)
+print(accuracy_score(y_test, y_pred))
+print(classification_report(y_test, y_pred))
+
+# 5. Optionally: VADER sentiment analysis
+analyzer = SentimentIntensityAnalyzer()
+df['score'] = df['text'].apply(lambda t: analyzer.polarity_scores(t)['compound'])
+df['vader_label'] = pd.cut(df['score'], bins=[-1,-0.05,0.05,1], labels=['Negative','Neutral','Positive'])
